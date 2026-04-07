@@ -1,0 +1,6 @@
+.envprecomputed_vectors.csv
+*.csv
+.venv/
+venv/
+__pycache__/
+.env

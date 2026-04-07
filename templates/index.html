@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gene Semantic Search Terminal</title>
+    <style>
+        :root {
+            --bg-color: #070b14;
+            /* White mesh grid colors */
+            --grid-main: rgba(255, 255, 255, 0.08); 
+            --grid-sub: rgba(255, 255, 255, 0.02);
+            
+            --neon-green: #00ff88;
+            --neon-cyan: #00d2ff;
+            --card-bg: rgba(15, 23, 36, 0.7);
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            /* Dual-layer White Mesh Background */
+            background-image: 
+                linear-gradient(var(--grid-main) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-main) 1px, transparent 1px),
+                linear-gradient(var(--grid-sub) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-sub) 1px, transparent 1px);
+            background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+            background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+            
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- SVG DNA Background Animations --- */
+        .dna-bg {
+            position: fixed;
+            top: 10%;
+            width: 150px;
+            height: 80%;
+            z-index: -1;
+            opacity: 0.15;
+            animation: pulse 4s infinite alternate ease-in-out;
+        }
+        .dna-left { left: 5%; }
+        .dna-right { right: 5%; transform: scaleX(-1); }
+
+        @keyframes pulse {
+            0% { filter: drop-shadow(0 0 5px var(--neon-green)); opacity: 0.1; }
+            100% { filter: drop-shadow(0 0 15px var(--neon-cyan)); opacity: 0.3; }
+        }
+
+        /* --- Main UI Container --- */
+        .container {
+            margin-top: 100px;
+            width: 100%;
+            max-width: 850px;
+            padding: 20px;
+            text-align: center;
+            z-index: 1;
+        }
+
+        h1 {
+            font-size: 3rem;
+            color: #ffffff;
+            margin-bottom: 40px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+            background: var(--bg-color); /* Helps text readability over lines */
+            display: inline-block;
+            padding: 0 20px;
+            border-radius: 10px;
+        }
+
+        h1 span {
+            font-weight: 700;
+            color: var(--neon-green);
+        }
+
+        /* --- Search Bar --- */
+        .search-wrapper {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 50px;
+        }
+
+        input[type="text"] {
+            width: 75%;
+            padding: 18px 25px;
+            font-size: 1.2rem;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 12px;
+            color: var(--neon-cyan);
+            outline: none;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            font-family: monospace;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--neon-green);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+        }
+
+        input[type="text"]::placeholder {
+            color: rgba(0, 210, 255, 0.4);
+        }
+
+        button.search {
+            padding: 0 35px;
+            font-size: 1.1rem;
+            background: rgba(0, 0, 0, 0.5);
+            color: var(--neon-green);
+            border: 2px solid var(--neon-green);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            backdrop-filter: blur(5px);
+        }
+
+        button.search:hover {
+            background: var(--neon-green);
+            color: #000;
+            box-shadow: 0 0 25px rgba(0, 255, 136, 0.6);
+        }
+
+        button.search:active {
+            transform: scale(0.95);
+        }
+
+        /* --- Results Area --- */
+        #loading {
+            display: none;
+            font-size: 1.2rem;
+            color: var(--neon-cyan);
+            margin-bottom: 20px;
+            font-family: monospace;
+            animation: blink 1s infinite;
+            background: rgba(0, 0, 0, 0.6);
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 5px;
+        }
+
+        /* Hide loading by default, overrides inline-block above */
+        #loading.hidden {
+            display: none !important;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.3; }
+        }
+
+        #results {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            text-align: left;
+            padding-bottom: 50px;
+        }
+
+        /* Frosted Glass Result Cards */
+        .result-card {
+            background-color: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid var(--neon-cyan);
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .result-card:hover {
+            transform: translateY(-3px);
+            border-left: 4px solid var(--neon-green);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        .gene-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin: 0 0 15px 0;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .tag {
+            background-color: rgba(0, 255, 136, 0.1);
+            color: var(--neon-green);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-family: monospace;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.4);
+        }
+
+        .gene-details {
+            margin: 8px 0;
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .gene-details strong {
+            color: var(--text-main);
+            font-family: monospace;
+            font-size: 1.05rem;
+        }
+    </style>
+</head>
+<body>
+
+<svg class="dna-bg dna-left" viewBox="0 0 100 500" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 25,0 C 75,50 75,100 25,150 C -25,200 -25,250 25,300 C 75,350 75,400 25,450 C -25,500 -25,550 25,600" fill="none" stroke="#00ff88" stroke-width="3"/>
+    <path d="M 75,0 C 25,50 25,100 75,150 C 125,200 125,250 75,300 C 25,350 25,400 75,450 C 125,500 125,550 75,600" fill="none" stroke="#00d2ff" stroke-width="3"/>
+    <line x1="38" y1="25" x2="62" y2="25" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="75" x2="50" y2="75" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="125" x2="62" y2="125" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="25" y1="175" x2="75" y2="175" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="225" x2="62" y2="225" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="275" x2="50" y2="275" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="325" x2="62" y2="325" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="25" y1="375" x2="75" y2="375" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="425" x2="62" y2="425" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="475" x2="50" y2="475" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+</svg>
+
+<svg class="dna-bg dna-right" viewBox="0 0 100 500" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 25,0 C 75,50 75,100 25,150 C -25,200 -25,250 25,300 C 75,350 75,400 25,450 C -25,500 -25,550 25,600" fill="none" stroke="#00ff88" stroke-width="3"/>
+    <path d="M 75,0 C 25,50 25,100 75,150 C 125,200 125,250 75,300 C 25,350 25,400 75,450 C 125,500 125,550 75,600" fill="none" stroke="#00d2ff" stroke-width="3"/>
+    <line x1="38" y1="25" x2="62" y2="25" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="75" x2="50" y2="75" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="125" x2="62" y2="125" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="25" y1="175" x2="75" y2="175" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="225" x2="62" y2="225" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="275" x2="50" y2="275" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="325" x2="62" y2="325" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="25" y1="375" x2="75" y2="375" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="38" y1="425" x2="62" y2="425" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    <line x1="50" y1="475" x2="50" y2="475" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+</svg>
+
+<div class="container">
+    <h1>Smart<span>Gene</span> Console</h1>
+
+    <div class="search-wrapper">
+        <input id="query" type="text" placeholder="Query gene function (e.g. DNA-templated)..." onkeypress="handleKeyPress(event)" />
+        <button class="search" onclick="search()">Execute</button>
+    </div>
+
+    <div id="loading" class="hidden">> Analyzing vector space...</div>
+    <div id="results"></div>
+</div>
+
+<script>
+function handleKeyPress(event) {
+    if (event.key === "Enter") {
+        search();
+    }
+}
+
+async function search() {
+    const q = document.getElementById("query").value;
+    if (!q.trim()) return; 
+
+    const resultsDiv = document.getElementById("results");
+    const loadingDiv = document.getElementById("loading");
+
+    resultsDiv.innerHTML = "";
+    loadingDiv.classList.remove("hidden");
+    loadingDiv.style.display = "inline-block";
+
+    try {
+        const res = await fetch(`/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+
+        loadingDiv.classList.add("hidden");
+        loadingDiv.style.display = "none";
+
+        if (data.length === 0) {
+            resultsDiv.innerHTML = "<p style='text-align:center; color:#94a3b8; font-family:monospace; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 5px;'>> NO MATCHING SEQUENCES FOUND.</p>";
+            return;
+        }
+
+        resultsDiv.innerHTML = data.map(r => `
+            <div class="result-card">
+                <p class="gene-title">${r.gene_id} <span class="tag">SY: ${r.gene_symbol}</span></p>
+                <p class="gene-details"><strong>[GO_ID]</strong> ${r.go_id}</p>
+                <p class="gene-details"><strong>[FUNCTION]</strong> ${r.qualifier ? r.qualifier + ' ' : ''}${r.go_term}</p>
+            </div>
+        `).join("");   
+
+    } catch (error) {
+        loadingDiv.classList.add("hidden");
+        loadingDiv.style.display = "none";
+        resultsDiv.innerHTML = "<p style='text-align:center; color:#ff4757; font-family:monospace; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 5px;'>> CRITICAL ERROR: Database connection severed.</p>";
+        console.error("Search error:", error);
+    }
+}
+</script>
+
+</body>
+</html>
